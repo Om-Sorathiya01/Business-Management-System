@@ -57,15 +57,36 @@ public class DatabaseConnection {
                     "stock INT NOT NULL" +
                     ")");
 
-            // Create Orders Table
+            // Create Orders Table (Updated with Payment and Date)
             stmt.executeUpdate("CREATE TABLE IF NOT EXISTS orders (" +
                     "id INT AUTO_INCREMENT PRIMARY KEY," +
                     "customer_id INT NOT NULL," +
                     "product_id INT NOT NULL," +
                     "quantity INT NOT NULL," +
+                    "total_price DOUBLE NOT NULL DEFAULT 0," +
                     "status VARCHAR(20) NOT NULL," +
+                    "payment_status VARCHAR(20) NOT NULL DEFAULT 'UNPAID'," +
+                    "order_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP," +
                     "FOREIGN KEY (customer_id) REFERENCES users(id)," +
                     "FOREIGN KEY (product_id) REFERENCES products(id)" +
+                    ")");
+
+            // Migration: Add columns if they don't exist (for existing databases)
+            try {
+                stmt.executeUpdate("ALTER TABLE orders ADD COLUMN total_price DOUBLE NOT NULL DEFAULT 0");
+            } catch (SQLException ignore) {}
+            try {
+                stmt.executeUpdate("ALTER TABLE orders ADD COLUMN payment_status VARCHAR(20) NOT NULL DEFAULT 'UNPAID'");
+            } catch (SQLException ignore) {}
+            try {
+                stmt.executeUpdate("ALTER TABLE orders ADD COLUMN order_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
+            } catch (SQLException ignore) {}
+
+            // Create Instructions Table
+            stmt.executeUpdate("CREATE TABLE IF NOT EXISTS instructions (" +
+                    "id INT AUTO_INCREMENT PRIMARY KEY," +
+                    "message TEXT NOT NULL," +
+                    "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP" +
                     ")");
 
             System.out.println("Database Initialized Successfully.");

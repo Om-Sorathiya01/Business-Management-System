@@ -33,7 +33,7 @@ public class CustomerFrame extends JFrame {
     
     private JPanel createProductPanel() {
         JPanel panel = new JPanel(new BorderLayout());
-        String[] columns = {"ID", "Name", "Price", "Stock"};
+        String[] columns = {"ID", "Name", "Price (₹)", "Stock"};
         DefaultTableModel model = new DefaultTableModel(columns, 0);
         JTable table = new JTable(model);
         
@@ -54,10 +54,20 @@ public class CustomerFrame extends JFrame {
             int row = table.getSelectedRow();
             if (row >= 0) {
                 int productId = (int) model.getValueAt(row, 0);
-                String qtyStr = JOptionPane.showInputDialog("Quantity:");
-                if(qtyStr != null) {
-                    orderDAO.placeOrder(customer.getId(), productId, Integer.parseInt(qtyStr));
-                    JOptionPane.showMessageDialog(this, "Order Placed!");
+                int stock = (int) model.getValueAt(row, 3);
+                String qtyStr = JOptionPane.showInputDialog("Quantity (Available: " + stock + "):");
+                if(qtyStr != null && !qtyStr.isEmpty()) {
+                    int qty = Integer.parseInt(qtyStr);
+                    if (qty > stock) {
+                        JOptionPane.showMessageDialog(this, "Not enough stock!");
+                        return;
+                    }
+                    if(orderDAO.placeOrder(customer.getId(), productId, qty)) {
+                        JOptionPane.showMessageDialog(this, "Order Placed!");
+                        loadData.run();
+                    } else {
+                        JOptionPane.showMessageDialog(this, "Failed to place order.");
+                    }
                 }
             }
         });
@@ -73,15 +83,26 @@ public class CustomerFrame extends JFrame {
     
     private JPanel createOrderPanel() {
         JPanel panel = new JPanel(new BorderLayout());
-        String[] columns = {"Order ID", "Product ID", "Quantity", "Status"};
-        DefaultTableModel model = new DefaultTableModel(columns, 0);
+        String[] columns = {"ID", "Product ID", "Qty", "Total", "Status", "Payment", "Date"};
+        DefaultTableModel model = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) { return false; }
+        };
         JTable table = new JTable(model);
         
         Runnable loadData = () -> {
             model.setRowCount(0);
             List<Order> orders = orderDAO.getOrdersByCustomer(customer.getId());
             for (Order o : orders) {
-                model.addRow(new Object[]{o.getId(), o.getProductId(), o.getQuantity(), o.getStatus()});
+                model.addRow(new Object[]{
+                    o.getId(), o.getProductId(), o.getQuantity(), 
+                    "₹" + String.format("%.2f", o.getTotalPrice()), 
+                    o.getStatus(), o.getPaymentStatus(), o.getOrderDate()
+                });
+                
+                if ("PAYMENT_REMINDER".equals(o.getStatus()) && "UNPAID".equals(o.getPaymentStatus())) {
+                    JOptionPane.showMessageDialog(this, "REMINDER: Order #" + o.getId() + " is pending payment!", "Payment Reminder", JOptionPane.WARNING_MESSAGE);
+                }
             }
         };
         loadData.run();
@@ -89,9 +110,27 @@ public class CustomerFrame extends JFrame {
         panel.add(new JScrollPane(table), BorderLayout.CENTER);
         
         JPanel botPanel = new JPanel();
+        JButton btnPay = new JButton("Pay Selected Order");
+        btnPay.addActionListener(e -> {
+            int row = table.getSelectedRow();
+            if (row >= 0) {
+                int id = (int) model.getValueAt(row, 0);
+                String payStatus = (String) model.getValueAt(row, 5);
+                if ("PAID".equals(payStatus)) {
+                    JOptionPane.showMessageDialog(this, "Already paid!");
+                    return;
+                }
+                orderDAO.updatePaymentStatus(id, "PAID");
+                orderDAO.updateOrderStatus(id, "PROCESSING");
+                JOptionPane.showMessageDialog(this, "Payment Successful!");
+                loadData.run();
+            }
+        });
+        
         JButton btnRefresh = new JButton("Refresh");
         btnRefresh.addActionListener(e -> loadData.run());
         
+        botPanel.add(btnPay);
         botPanel.add(btnRefresh);
         panel.add(botPanel, BorderLayout.SOUTH);
         

@@ -78,4 +78,14 @@ public class ProductDAO {
         }
         return false;
     }
+
+    public int getTotalProductsCount() {
+        String sql = "SELECT COUNT(*) FROM products";
+        try (Connection conn = DatabaseConnection.getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            if (rs.next()) return rs.getInt(1);
+        } catch (SQLException e) { e.printStackTrace(); }
+        return 0;
+    }
 }

@@ -86,4 +86,15 @@ public class UserDAO {
         }
         return false;
     }
+
+    public int getTotalUsersCount(String role) {
+        String sql = "SELECT COUNT(*) FROM users" + (role != null ? " WHERE role = ?" : "");
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            if (role != null) pstmt.setString(1, role);
+            ResultSet rs = pstmt.executeQuery();
+            if (rs.next()) return rs.getInt(1);
+        } catch (SQLException e) { e.printStackTrace(); }
+        return 0;
+    }
 }
