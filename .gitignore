@@ -1,0 +1,13 @@
+target/
+*.class
+*.jar
+*.exe
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# Maven downloads we made
+maven.zip
+apache-maven-3.9.6/
